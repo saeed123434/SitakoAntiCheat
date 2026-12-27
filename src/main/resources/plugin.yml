@@ -1,0 +1,28 @@
+name: SitakoAntiCheat
+version: '1.0.0'
+main: com.sitakoac.SitakoAntiCheatPlugin
+api-version: '1.20'
+author: Sitako
+softdepend: [SitakoRanks, SitakoModerate, SitakoItems, SitakoElevator]
+description: Progressive Physics-Predicted & Statistical AntiCheat (0/10 -> 5/10 Hard Setback -> 10/10 Kick) for Paper 1.20.1 Survival
+
+commands:
+  ac:
+    description: SitakoAntiCheat admin control panel, alerts, profile & logs
+    aliases: [sitakoac, anticheat, sac]
+    permission: sitakoac.alerts
+    usage: /ac [gui|alerts|profile|logs|reset|testmode|reload]
+
+permissions:
+  sitakoac.alerts:
+    description: Receive live anticheat alerts and toggle /ac alerts
+    default: op
+  sitakoac.profile:
+    description: Inspect player VL profiles and violation logs
+    default: op
+  sitakoac.admin:
+    description: Open /ac gui, toggle checks, switch enforcement modes, reset VLs, and reload
+    default: op
+  sitakoac.bypass:
+    description: Optional bypass permission (only active when settings.bypass-permission-enabled is true)
+    default: false

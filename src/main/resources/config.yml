@@ -1,0 +1,137 @@
+# ==============================================================================
+# SitakoAntiCheat (Paper 1.20.1 Survival)
+# 3-Stage Escalation:
+#   Stage 1 (1/10 - 4/10): Soft detection & gentle correction + staff alert
+#   Stage 2 (5/10 - 9/10): Hard rubberband setback lock / hard combat hit cancel
+#   Stage 3 (10/10)      : Automatic kick (or custom punishment command) + SQLite log
+# ==============================================================================
+
+settings:
+  # When true, setbacks and kicks are active. Set false for Silent Alert-Only observation mode.
+  enforcement-enabled: true
+  # Set true if you want players with sitakoac.bypass to be exempt. Keep false to test on OP/admins cleanly!
+  bypass-permission-enabled: false
+  # Pause sensitive movement checks automatically when TPS drops below this threshold
+  min-tps: 17.5
+  # Ping threshold (ms) above which tolerances scale dynamically for Iranian / high-ping players
+  high-ping-ms: 150
+  # Automatic VL decay (amount reduced every 10 seconds of clean behavior per check)
+  vl-decay-per-10s: 0.5
+  # Kick screen message or custom console command (leave custom-punish-command empty for native kick)
+  custom-punish-command: ""
+  kick-message: "<gradient:#FF2E4D:#FFD700><bold>✖ SITAKO ANTICHEAT ✖</bold></gradient><newline><newline><gray>Unfair Advantage Detected:</gray> <red><bold>{check}</bold></red><newline><gray>Violation Level:</gray> <gold>{vl}/{max_vl}</gold><newline><newline><dark_gray>If you believe this is an error, disable client mods or contact staff.</dark_gray>"
+
+messages:
+  prefix: "<dark_gray>[<gradient:#FF2E4D:#FFD700><bold>SitakoAC</bold></gradient>]</dark_gray> "
+  player-hard-warning: "<red>⚠</red> <gray>Suspicious movement/combat detected (<yellow>{check}</yellow> <gold>{vl}/{max_vl}</gold>). Check your connection or disable unfair mods.</gray>"
+
+# Per-check configuration (can also be edited live in-game via /ac gui!)
+checks:
+  FLYA:
+    enabled: true
+    setback: true
+    soft-vl: 2.0
+    hard-vl: 5.0
+    max-vl: 10.0
+  FLYB:
+    enabled: true
+    setback: true
+    soft-vl: 2.0
+    hard-vl: 5.0
+    max-vl: 10.0
+  SPEEDA:
+    enabled: true
+    setback: true
+    soft-vl: 2.0
+    hard-vl: 5.0
+    max-vl: 10.0
+  JESUSA:
+    enabled: true
+    setback: true
+    soft-vl: 2.0
+    hard-vl: 5.0
+    max-vl: 10.0
+  STEPA:
+    enabled: true
+    setback: true
+    soft-vl: 2.0
+    hard-vl: 5.0
+    max-vl: 10.0
+  NOFALLA:
+    enabled: true
+    setback: true
+    soft-vl: 2.0
+    hard-vl: 5.0
+    max-vl: 10.0
+  PHASEA:
+    enabled: true
+    setback: true
+    soft-vl: 2.0
+    hard-vl: 5.0
+    max-vl: 10.0
+  TIMERA:
+    enabled: true
+    setback: true
+    soft-vl: 3.0
+    hard-vl: 6.0
+    max-vl: 10.0
+  REACHA:
+    enabled: true
+    setback: true
+    soft-vl: 2.0
+    hard-vl: 5.0
+    max-vl: 10.0
+  SILENTAURAA:
+    enabled: true
+    setback: true
+    soft-vl: 2.0
+    hard-vl: 5.0
+    max-vl: 10.0
+  AIMASSISTA:
+    enabled: true
+    setback: true
+    soft-vl: 3.0
+    hard-vl: 6.0
+    max-vl: 10.0
+  AUTOCLICKERA:
+    enabled: true
+    setback: true
+    soft-vl: 3.0
+    hard-vl: 6.0
+    max-vl: 10.0
+  CRITICALSA:
+    enabled: true
+    setback: true
+    soft-vl: 2.0
+    hard-vl: 5.0
+    max-vl: 10.0
+  SAFEWALKA:
+    enabled: true
+    setback: true
+    soft-vl: 2.0
+    hard-vl: 5.0
+    max-vl: 10.0
+  SCAFFOLDA:
+    enabled: true
+    setback: true
+    soft-vl: 2.0
+    hard-vl: 5.0
+    max-vl: 10.0
+  FASTPLACEA:
+    enabled: true
+    setback: true
+    soft-vl: 3.0
+    hard-vl: 6.0
+    max-vl: 10.0
+  FASTBREAKA:
+    enabled: true
+    setback: true
+    soft-vl: 3.0
+    hard-vl: 6.0
+    max-vl: 10.0
+  BADPACKETSA:
+    enabled: true
+    setback: true
+    soft-vl: 1.0
+    hard-vl: 4.0
+    max-vl: 10.0
