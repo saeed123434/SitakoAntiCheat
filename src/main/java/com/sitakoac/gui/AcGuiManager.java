@@ -84,7 +84,7 @@ public final class AcGuiManager implements Listener {
                 "<gradient:#00FF5A:#FFD700><bold>⚙ Checks Manager (" + activeChecks + "/" + CheckType.values().length + ")</bold></gradient>",
                 List.of(
                         "<dark_gray>▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬</dark_gray>",
-                        "<gray>Enable/disable any of the 18 checks,</gray>",
+                        "<gray>Enable/disable any of the " + CheckType.values().length + " checks,</gray>",
                         "<gray>toggle setbacks, or adjust Max Kick VL live.</gray>",
                         "",
                         "<#00FF5A>» Click to open Checks Manager</#00FF5A>"
@@ -132,22 +132,23 @@ public final class AcGuiManager implements Listener {
     }
 
     // -------------------------------------------------------------------------
-    // 2. CHECKS MANAGER SUB-GUI (ALL 18 CHECKS LIVE)
+    // 2. CHECKS MANAGER SUB-GUI (ALL 27 CHECKS LIVE IN 28-SLOT GRID)
     // -------------------------------------------------------------------------
 
     public void openChecksMenu(Player p) {
         ChecksHolder h = new ChecksHolder();
+        CheckType[] all = CheckType.values();
         Inventory inv = Bukkit.createInventory(h, 54,
-                TextUtil.mm("<gradient:#00FF5A:#FFD700><bold>⚙ SitakoAC — 18 Checks Manager</bold></gradient>"));
+                TextUtil.mm("<gradient:#00FF5A:#FFD700><bold>⚙ SitakoAC — " + all.length + " Checks Manager</bold></gradient>"));
         h.setInventory(inv);
         fillFrame(inv, 6);
 
         int[] slots = {
                 10, 11, 12, 13, 14, 15, 16,
                 19, 20, 21, 22, 23, 24, 25,
-                28, 29, 30, 31, 32, 33, 34
+                28, 29, 30, 31, 32, 33, 34,
+                37, 38, 39, 40, 41, 42, 43
         };
-        CheckType[] all = CheckType.values();
         ViolationEngine ve = plugin.getViolationEngine();
 
         for (int i = 0; i < all.length && i < slots.length; i++) {

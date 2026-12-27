@@ -1,10 +1,10 @@
 name: SitakoAntiCheat
-version: '1.0.0'
+version: '2.0.0'
 main: com.sitakoac.SitakoAntiCheatPlugin
 api-version: '1.20'
 author: Sitako
-softdepend: [SitakoRanks, SitakoModerate, SitakoItems, SitakoElevator]
-description: Progressive Physics-Predicted & Statistical AntiCheat (0/10 -> 5/10 Hard Setback -> 10/10 Kick) for Paper 1.20.1 Survival
+softdepend: [SitakoRanks, SitakoModerate, SitakoItems, SitakoSpecialItems, SitakoElevator]
+description: Hardened 26-Check Physics-Predicted & Statistical AntiCheat (Flight, FastBreak, Nuker, FastPlace, Tower, Velocity, NoSlow, Elytra, BoatFly, Reach, Aura) for Paper 1.20.1 Survival
 
 commands:
   ac:

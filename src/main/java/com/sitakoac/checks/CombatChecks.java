@@ -5,24 +5,34 @@ import com.sitakoac.engine.PlayerPhysicsState;
 import com.sitakoac.engine.ViolationEngine;
 import com.sitakoac.model.CheckType;
 import org.bukkit.Bukkit;
+import org.bukkit.FluidCollisionMode;
 import org.bukkit.Location;
+import org.bukkit.Material;
+import org.bukkit.attribute.Attribute;
+import org.bukkit.attribute.AttributeInstance;
+import org.bukkit.block.Block;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.entity.EntityDamageEvent;
+import org.bukkit.event.player.PlayerMoveEvent;
+import org.bukkit.potion.PotionEffectType;
 import org.bukkit.util.BoundingBox;
+import org.bukkit.util.RayTraceResult;
 import org.bukkit.util.Vector;
 
 import java.util.Locale;
 
 /**
- * 5 Statistical & Geometric Combat Checks:
- * - ReachA: 3D eye-to-AABB shortest distance with ping backtrack history buffer
- * - SilentAuraA: Look-vector angle (>58°), Multi-Aura (same-tick multi-target), & post-hit snap-back
- * - AimAssistA: Mouse GCD quantization check + robotic linear tracking + inhuman snap on hit
- * - AutoClickerA: Sustained CPS ceiling (>20 CPS) + low-variance macro interval analysis
+ * 7 Statistical, Geometric & Physics Combat Checks:
+ * - ReachA: Tight 3D eye-to-AABB shortest distance (3.15 base) with ping backtrack history buffer
+ * - SilentAuraA: Look-vector angle, Multi-Aura, Wall-Hit raytrace, Attack-While-Using-Item, & post-hit snap-back
+ * - AimAssistA: Mouse GCD quantization + robotic linear tracking
+ * - AutoClickerA: Sustained CPS ceiling (>21 CPS) + low-variance macro interval analysis
  * - CriticalsA: Packet/mini-jump critical spoofing on flat ground
+ * - VelocityA: Realized horizontal/vertical knockback verification (Netherite KB-resistance aware)
+ * - NoSlowA: Full-speed movement or sprinting while eating/drinking/blocking/drawing bow
  */
 public final class CombatChecks {
 
@@ -51,12 +61,11 @@ public final class CombatChecks {
 
         double pingFactor = exemptions.pingAllowanceFactor(attacker);
 
-        // 1. ReachA (3D eye-to-AABB with ping backtrack buffer)
+        // 1. ReachA (3D eye-to-AABB with ping backtrack buffer — tightened from 3.35 to 3.15)
         if (violations.isCheckEnabled(CheckType.REACHA) && target instanceof LivingEntity) {
             Location eye = attacker.getEyeLocation();
             double minDist = distanceToExpandedBox(eye.toVector(), target.getBoundingBox(), 0.12);
 
-            // Check target's backtrack ring buffer for lag compensation (when attacking another player)
             if (tState != null) {
                 long now = System.currentTimeMillis();
                 long maxBacktrackMs = Math.min(450L, Math.max(120L, attacker.getPing() + 100L));
@@ -68,9 +77,9 @@ public final class CombatChecks {
                 }
             }
 
-            double maxAllowedReach = 3.35 + ((pingFactor - 1.0) * 0.45);
+            double maxAllowedReach = 3.15 + ((pingFactor - 1.0) * 0.45);
             if (minDist > maxAllowedReach && minDist < 12.0) {
-                double buf = aState.incBuffer(CheckType.REACHA, minDist > (maxAllowedReach + 0.45) ? 1.5 : 1.0);
+                double buf = aState.incBuffer(CheckType.REACHA, minDist > (maxAllowedReach + 0.40) ? 1.5 : 1.0);
                 if (buf >= 2.5) {
                     var res = violations.flag(attacker, aState, CheckType.REACHA, 1.5,
                             String.format(Locale.ROOT, "reach=%.2f max=%.2f", minDist, maxAllowedReach));
@@ -81,10 +90,11 @@ public final class CombatChecks {
             }
         }
 
-        // 2. SilentAuraA (Hitbox Look Angle + Multi-Aura + Post-Hit Snap-Back arming)
+        // 2. SilentAuraA (Multi-Aura + Attack-While-Using-Item + Wall-Hit + Look Angle + Snap-Back)
         if (violations.isCheckEnabled(CheckType.SILENTAURAA)) {
             int currentTick = Bukkit.getCurrentTick();
-            // Multi-Aura: hitting 2+ distinct entities in exact same tick with ENTITY_ATTACK
+
+            // 2a. Multi-Aura: hitting 2+ distinct entities in exact same tick with ENTITY_ATTACK
             if (currentTick == aState.lastHitTick && aState.lastHitTargetUuid != null
                     && !aState.lastHitTargetUuid.equals(target.getUniqueId())) {
                 aState.sameTickHitCount++;
@@ -99,13 +109,33 @@ public final class CombatChecks {
             aState.lastHitTick = currentTick;
             aState.lastHitTargetUuid = target.getUniqueId();
 
-            // 3D Angle Check: angle between look vector and vector to target center
+            // 2b. Attack-While-Using-Item (KillAura hitting while eating/blocking/drinking)
+            if (attacker.isHandRaised()) {
+                double buf = aState.incBuffer(CheckType.SILENTAURAA, 1.25);
+                if (buf >= 2.0) {
+                    var res = violations.flag(attacker, aState, CheckType.SILENTAURAA, 1.75,
+                            "attackWhileUsingItem");
+                    if (res.shouldCancel()) event.setCancelled(true);
+                }
+            }
+
+            // 2c. Wall-Hit Raytrace (hitting through a full opaque wall with zero line-of-sight)
             Location eye = attacker.getEyeLocation();
+            if (target instanceof LivingEntity && isOccludedByOpaqueWall(attacker, eye, target.getBoundingBox())) {
+                double buf = aState.incBuffer(CheckType.SILENTAURAA, 1.5);
+                if (buf >= 2.0) {
+                    var res = violations.flag(attacker, aState, CheckType.SILENTAURAA, 2.0,
+                            "wallHit occludedTarget");
+                    if (res.shouldCancel()) event.setCancelled(true);
+                }
+            }
+
+            // 2d. 3D Angle Check: angle between look vector and vector to target center
             Vector toTarget = target.getBoundingBox().getCenter().subtract(eye.toVector());
             double dist = toTarget.length();
             if (dist > 1.15) {
                 double angleDeg = computeLookAngleDegrees(eye.getDirection(), toTarget);
-                double maxAngle = 58.0 + ((pingFactor - 1.0) * 14.0);
+                double maxAngle = 56.0 + ((pingFactor - 1.0) * 14.0);
                 if (angleDeg > maxAngle) {
                     double buf = aState.incBuffer(CheckType.SILENTAURAA, angleDeg > 85.0 ? 1.5 : 1.0);
                     if (buf >= 2.0) {
@@ -143,6 +173,121 @@ public final class CombatChecks {
         }
     }
 
+    // -------------------------------------------------------------------------
+    // VelocityA: Anti-Knockback Detection
+    // -------------------------------------------------------------------------
+
+    public void armVelocityCheck(Player p, PlayerPhysicsState st, Vector vel) {
+        if (!violations.isCheckEnabled(CheckType.VELOCITYA)) return;
+        if (exemptions.isMovementExempt(p, st) || exemptions.isServerLagging()) return;
+        if (p.isGliding() || p.isInsideVehicle() || p.isInWater() || p.isClimbing()) return;
+
+        double horiz = Math.hypot(vel.getX(), vel.getZ());
+        double vert = Math.max(0.0, vel.getY());
+        if (horiz < 0.22 && vert < 0.22) return;
+
+        // Account for Netherite armor / attribute knockback resistance (0.0 to 1.0)
+        double kbResist = 0.0;
+        AttributeInstance attr = p.getAttribute(Attribute.GENERIC_KNOCKBACK_RESISTANCE);
+        if (attr != null) {
+            kbResist = Math.max(0.0, Math.min(0.95, attr.getValue()));
+        }
+        double effectiveHoriz = horiz * (1.0 - kbResist);
+        if (effectiveHoriz < 0.18 && vert < 0.22) return;
+
+        st.pendingVelocityCheck = true;
+        st.pendingVelHoriz = effectiveHoriz;
+        st.pendingVelVert = vert;
+        st.bestObservedVelHoriz = 0.0;
+        st.bestObservedVelVert = 0.0;
+        st.velocityCheckStartMs = System.currentTimeMillis();
+        st.velocityCheckTicks = 0;
+    }
+
+    public void handleMoveVelocity(Player p, PlayerPhysicsState st) {
+        if (!st.pendingVelocityCheck) return;
+        if (!violations.isCheckEnabled(CheckType.VELOCITYA) || exemptions.isMovementExempt(p, st) || exemptions.isServerLagging()) {
+            st.pendingVelocityCheck = false;
+            return;
+        }
+        if (st.liquidTicks > 0 || st.webTicks > 0 || st.climbTicks > 0 || p.isGliding() || p.isInsideVehicle()) {
+            st.pendingVelocityCheck = false;
+            return;
+        }
+
+        st.velocityCheckTicks++;
+        if (st.deltaXZ > st.bestObservedVelHoriz) st.bestObservedVelHoriz = st.deltaXZ;
+        if (st.deltaY > st.bestObservedVelVert) st.bestObservedVelVert = st.deltaY;
+
+        long elapsed = System.currentTimeMillis() - st.velocityCheckStartMs;
+        long requiredWindowMs = Math.min(850L, Math.max(300L, p.getPing() + 260L));
+        if (elapsed < requiredWindowMs && st.velocityCheckTicks < 8) return;
+
+        st.pendingVelocityCheck = false;
+
+        // Skip if trapped against a wall or ceiling where knockback gets absorbed by blocks
+        if (isBlockedByAdjacentWall(p.getLocation()) || isBlockedByCeiling(p.getLocation())) {
+            return;
+        }
+
+        if (isAntiKnockback(st.pendingVelHoriz, st.bestObservedVelHoriz, st.pendingVelVert, st.bestObservedVelVert)) {
+            double buf = st.incBuffer(CheckType.VELOCITYA, 1.25);
+            if (buf >= 2.5) {
+                violations.flag(p, st, CheckType.VELOCITYA, 1.75,
+                        String.format(Locale.ROOT, "antiKB expH=%.2f obsH=%.2f expV=%.2f obsV=%.2f",
+                                st.pendingVelHoriz, st.bestObservedVelHoriz, st.pendingVelVert, st.bestObservedVelVert));
+            }
+        } else {
+            st.decayBuffer(CheckType.VELOCITYA, 0.45);
+        }
+    }
+
+    // -------------------------------------------------------------------------
+    // NoSlowA: Moving Full Speed / Sprinting While Using Item
+    // -------------------------------------------------------------------------
+
+    public void handleMoveNoSlow(PlayerMoveEvent event, Player p, PlayerPhysicsState st) {
+        if (!violations.isCheckEnabled(CheckType.NOSLOWA)) return;
+        if (exemptions.isMovementExempt(p, st) || exemptions.isServerLagging()) {
+            st.noSlowTicks = 0;
+            st.itemUseStartMs = 0L;
+            return;
+        }
+        if (!p.isHandRaised() || p.isGliding() || p.isInsideVehicle() || st.liquidTicks > 0
+                || st.iceTicks > 0 || st.webTicks > 0 || exemptions.hasActiveVelocity(st)) {
+            st.noSlowTicks = Math.max(0, st.noSlowTicks - 1);
+            st.itemUseStartMs = 0L;
+            return;
+        }
+
+        long now = System.currentTimeMillis();
+        if (st.itemUseStartMs == 0L) {
+            st.itemUseStartMs = now;
+            return;
+        }
+        // Grace period for natural deceleration right when starting to eat/block/draw bow
+        if (now - st.itemUseStartMs < 260L) return;
+
+        double pingFactor = exemptions.pingAllowanceFactor(p);
+        int speedAmp = MovementChecks.getPotionAmp(p, PotionEffectType.SPEED);
+        double maxUseXZ = (0.205 + (speedAmp * 0.045)) * pingFactor;
+
+        if (st.deltaXZ > maxUseXZ || (p.isSprinting() && st.deltaXZ > 0.165)) {
+            st.noSlowTicks++;
+            if (st.noSlowTicks >= 5) {
+                st.noSlowTicks = 2;
+                var res = violations.flag(p, st, CheckType.NOSLOWA, 1.5,
+                        String.format(Locale.ROOT, "noSlow xz=%.3f max=%.3f sprint=%s",
+                                st.deltaXZ, maxUseXZ, p.isSprinting()));
+                if (res.shouldCancel()) {
+                    event.setCancelled(true);
+                }
+            }
+        } else {
+            st.noSlowTicks = Math.max(0, st.noSlowTicks - 1);
+        }
+    }
+
     /**
      * Called on PlayerMoveEvent whenever yaw/pitch changes during active combat (within 1.5s of hitting).
      * Runs AimAssistA (GCD quantization + robotic constant-speed aim) and SilentAuraA (post-hit snap-back).
@@ -151,7 +296,7 @@ public final class CombatChecks {
         if (exemptions.isGloballyBypassed(p, st) || exemptions.isServerLagging()) return;
         long sinceHit = System.currentTimeMillis() - st.lastHitMs;
 
-        // Post-hit instant snap-back check (SilentAura signature: flick >=45° to hit, snap back within ~6° of pre-hit yaw!)
+        // Post-hit instant snap-back check (SilentAura signature: flick >=45° to hit, snap back within ~6.5° of pre-hit yaw!)
         if (st.pendingSnapBackCheck && sinceHit <= 150L && violations.isCheckEnabled(CheckType.SILENTAURAA)) {
             float flickToHit = Math.abs(MovementChecks.wrapAngleDelta(st.hitYaw - st.preHitYaw));
             float snapBackToPre = Math.abs(MovementChecks.wrapAngleDelta(st.lastYaw - st.preHitYaw));
@@ -191,7 +336,7 @@ public final class CombatChecks {
             }
         }
 
-        // 2. Constant-velocity linear lock (robotic smooth-aim: deltaYaw > 2.5° with accel < 0.005°)
+        // 2. Constant-velocity linear lock (robotic smooth-aim: deltaYaw > 2.5° with accel < 0.008°)
         float yawAccel = Math.abs(absDYaw - Math.abs(st.lastDeltaYaw));
         if (absDYaw > 2.5f && absDYaw < 30.0f && yawAccel < 0.008f && absDPitch > 0.01f) {
             st.linearAimStreak++;
@@ -206,18 +351,17 @@ public final class CombatChecks {
     }
 
     /**
-     * AutoClickerA: Tracks arm swings (ignoring block digging!) for >20 CPS ceiling & robotic macro variance.
+     * AutoClickerA: Tracks arm swings (ignoring block digging!) for >21 CPS ceiling & robotic macro variance.
      */
     public void handleSwing(Player p, PlayerPhysicsState st) {
         if (!violations.isCheckEnabled(CheckType.AUTOCLICKERA)) return;
         if (exemptions.isGloballyBypassed(p, st) || exemptions.isServerLagging()) return;
         long now = System.currentTimeMillis();
-        if (now - st.lastDigActionMs < 350L) return; // Don't flag mining/digging!
+        if (now - st.lastDigActionMs < 350L) return;
 
         st.clickTimesMs.addLast(now);
         while (st.clickTimesMs.size() > 30) st.clickTimesMs.removeFirst();
 
-        // Count clicks in last 1000ms
         int cps = 0;
         for (long t : st.clickTimesMs) {
             if (now - t <= 1000L) cps++;
@@ -231,7 +375,6 @@ public final class CombatChecks {
             return;
         }
 
-        // Statistical std-dev check on last 24 click intervals (macros have near-zero variance!)
         if (st.clickTimesMs.size() >= 24 && cps >= 10) {
             double stdDev = computeClickIntervalStdDev(st.clickTimesMs);
             if (stdDev >= 0.0 && stdDev < 3.5) {
@@ -245,8 +388,77 @@ public final class CombatChecks {
     }
 
     // -------------------------------------------------------------------------
+    // Geometry & World Raytrace Helpers
+    // -------------------------------------------------------------------------
+
+    private static boolean isOccludedByOpaqueWall(Player attacker, Location eye, BoundingBox targetBox) {
+        double cx = targetBox.getCenterX();
+        double cz = targetBox.getCenterZ();
+        double[] ys = {
+                targetBox.getMinY() + 0.25,
+                targetBox.getCenterY(),
+                Math.max(targetBox.getMinY() + 0.25, targetBox.getMaxY() - 0.15)
+        };
+        for (double y : ys) {
+            Vector pt = new Vector(cx, y, cz);
+            Vector dir = pt.clone().subtract(eye.toVector());
+            double dist = dir.length();
+            if (dist < 0.7) return false;
+            RayTraceResult hit = attacker.getWorld().rayTraceBlocks(eye, dir, dist - 0.25, FluidCollisionMode.NEVER, true);
+            if (hit == null || hit.getHitBlock() == null || !isFullOpaqueWall(hit.getHitBlock().getType())) {
+                return false; // At least one unobstructed line-of-sight ray exists
+            }
+        }
+        return true;
+    }
+
+    private static boolean isFullOpaqueWall(Material m) {
+        if (!m.isSolid() || !m.isOccluding()) return false;
+        String n = m.name();
+        return !n.contains("SLAB") && !n.contains("STAIRS") && !n.contains("DOOR")
+                && !n.contains("GLASS") && !n.contains("FENCE") && !n.contains("LEAVES");
+    }
+
+    private static boolean isBlockedByAdjacentWall(Location loc) {
+        if (loc == null || loc.getWorld() == null) return false;
+        int bx = (int) Math.floor(loc.getX());
+        int by = (int) Math.floor(loc.getY() + 0.5);
+        int bz = (int) Math.floor(loc.getZ());
+        int[][] dirs = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
+        for (int[] d : dirs) {
+            Block b = loc.getWorld().getBlockAt(bx + d[0], by, bz + d[1]);
+            if (!b.isPassable()) return true;
+        }
+        return false;
+    }
+
+    private static boolean isBlockedByCeiling(Location loc) {
+        if (loc == null || loc.getWorld() == null) return false;
+        Block b = loc.getWorld().getBlockAt(
+                (int) Math.floor(loc.getX()),
+                (int) Math.floor(loc.getY() + 2.05),
+                (int) Math.floor(loc.getZ())
+        );
+        return !b.isPassable();
+    }
+
+    // -------------------------------------------------------------------------
     // Pure Math Helpers (Unit-Tested!)
     // -------------------------------------------------------------------------
+
+    /**
+     * Pure deterministic Anti-Knockback ratio evaluator.
+     * Flags when the player cancels nearly all expected horizontal or vertical velocity.
+     */
+    public static boolean isAntiKnockback(double expectedHoriz, double observedHoriz,
+                                          double expectedVert, double observedVert) {
+        boolean horizFail = expectedHoriz >= 0.24 && (observedHoriz / expectedHoriz) < 0.22;
+        boolean vertFail = expectedVert >= 0.28 && (observedVert / expectedVert) < 0.20;
+        // Require either BOTH suppressed, or one large component nearly completely zeroed (<10%)
+        if (horizFail && vertFail) return true;
+        if (expectedHoriz >= 0.30 && observedHoriz < 0.04) return true;
+        return expectedVert >= 0.34 && observedVert < 0.03;
+    }
 
     public static double distanceToExpandedBox(Vector point, BoundingBox box, double expand) {
         double minX = box.getMinX() - expand, maxX = box.getMaxX() + expand;

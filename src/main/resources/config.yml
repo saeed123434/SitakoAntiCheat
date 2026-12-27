@@ -1,21 +1,21 @@
 # ==============================================================================
-# SitakoAntiCheat (Paper 1.20.1 Survival)
+# SitakoAntiCheat v2.0 (Paper 1.20.1 Survival — 26 Hardened Checks)
 # 3-Stage Escalation:
-#   Stage 1 (1/10 - 4/10): Soft detection & gentle correction + staff alert
-#   Stage 2 (5/10 - 9/10): Hard rubberband setback lock / hard combat hit cancel
-#   Stage 3 (10/10)      : Automatic kick (or custom punishment command) + SQLite log
+#   Stage 1 (soft-vl .. hard-vl-1): Soft detection & correction + staff alert
+#   Stage 2 (hard-vl .. max-vl-1) : Hard rubberband setback lock / hard cancel
+#   Stage 3 (>= max-vl)           : Automatic kick (or custom command) + SQLite log
 # ==============================================================================
 
 settings:
-  # When true, setbacks and kicks are active. Set false for Silent Alert-Only observation mode.
+  # When true, setbacks, hit/block cancels, and kicks are active. Set false for Silent Alert-Only mode.
   enforcement-enabled: true
-  # Set true if you want players with sitakoac.bypass to be exempt. Keep false to test on OP/admins cleanly!
+  # Set true if players with sitakoac.bypass should be exempt. Keep false to test cleanly on OP/admins!
   bypass-permission-enabled: false
   # Pause sensitive movement checks automatically when TPS drops below this threshold
   min-tps: 17.5
   # Ping threshold (ms) above which tolerances scale dynamically for Iranian / high-ping players
   high-ping-ms: 150
-  # Automatic VL decay (amount reduced every 10 seconds of clean behavior per check)
+  # Automatic VL decay every 10 seconds of clean behavior per check
   vl-decay-per-10s: 0.5
   # Kick screen message or custom console command (leave custom-punish-command empty for native kick)
   custom-punish-command: ""
@@ -27,6 +27,7 @@ messages:
 
 # Per-check configuration (can also be edited live in-game via /ac gui!)
 checks:
+  # --- Movement (12) ---
   FLYA:
     enabled: true
     setback: true
@@ -39,7 +40,25 @@ checks:
     soft-vl: 2.0
     hard-vl: 5.0
     max-vl: 10.0
+  FLYC:
+    enabled: true
+    setback: true
+    soft-vl: 2.0
+    hard-vl: 5.0
+    max-vl: 10.0
   SPEEDA:
+    enabled: true
+    setback: true
+    soft-vl: 2.0
+    hard-vl: 5.0
+    max-vl: 10.0
+  ELYTRAA:
+    enabled: true
+    setback: true
+    soft-vl: 2.0
+    hard-vl: 5.0
+    max-vl: 10.0
+  BOATFLYA:
     enabled: true
     setback: true
     soft-vl: 2.0
@@ -75,6 +94,14 @@ checks:
     soft-vl: 3.0
     hard-vl: 6.0
     max-vl: 10.0
+  INVMOVEA:
+    enabled: true
+    setback: true
+    soft-vl: 2.0
+    hard-vl: 5.0
+    max-vl: 10.0
+
+  # --- Combat (7) ---
   REACHA:
     enabled: true
     setback: true
@@ -105,7 +132,33 @@ checks:
     soft-vl: 2.0
     hard-vl: 5.0
     max-vl: 10.0
-  SAFEWALKA:
+  VELOCITYA:
+    enabled: true
+    setback: true
+    soft-vl: 2.0
+    hard-vl: 5.0
+    max-vl: 10.0
+  NOSLOWA:
+    enabled: true
+    setback: true
+    soft-vl: 2.0
+    hard-vl: 5.0
+    max-vl: 10.0
+
+  # --- World & Packet (7) ---
+  FASTBREAKA:
+    enabled: true
+    setback: true
+    soft-vl: 2.0
+    hard-vl: 5.0
+    max-vl: 10.0
+  NUKERA:
+    enabled: true
+    setback: true
+    soft-vl: 2.0
+    hard-vl: 5.0
+    max-vl: 10.0
+  FASTPLACEA:
     enabled: true
     setback: true
     soft-vl: 2.0
@@ -117,17 +170,23 @@ checks:
     soft-vl: 2.0
     hard-vl: 5.0
     max-vl: 10.0
-  FASTPLACEA:
+  TOWERA:
     enabled: true
     setback: true
-    soft-vl: 3.0
-    hard-vl: 6.0
+    soft-vl: 2.0
+    hard-vl: 5.0
     max-vl: 10.0
-  FASTBREAKA:
+  REACHBLOCKA:
     enabled: true
     setback: true
-    soft-vl: 3.0
-    hard-vl: 6.0
+    soft-vl: 2.0
+    hard-vl: 5.0
+    max-vl: 10.0
+  SAFEWALKA:
+    enabled: true
+    setback: true
+    soft-vl: 2.0
+    hard-vl: 5.0
     max-vl: 10.0
   BADPACKETSA:
     enabled: true

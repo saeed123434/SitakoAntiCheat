@@ -11,8 +11,7 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * Per-player physics, combat, rotation, click, backtrack, and VL state.
- * Designed for O(1) per-tick updates with zero allocations on hot paths.
+ * Per-player physics, combat, rotation, click, digging, placement, velocity, backtrack, and VL state.
  */
 public final class PlayerPhysicsState {
 
@@ -22,7 +21,7 @@ public final class PlayerPhysicsState {
 
     // Movement & physics
     public double deltaX, deltaY, deltaZ, deltaXZ;
-    public double lastDeltaY, lastDeltaXZ;
+    public double lastDeltaX, lastDeltaY, lastDeltaZ, lastDeltaXZ;
     public float lastYaw, lastPitch;
     public float deltaYaw, deltaPitch, lastDeltaYaw, lastDeltaPitch;
     public boolean hasPreviousMove;
@@ -36,8 +35,27 @@ public final class PlayerPhysicsState {
     public int liquidTicks;
     public int climbTicks;
     public int webTicks;
+    public int airAscentTicks;
+    public int zeroFallAirTicks;
+    public double airStartY;
+    public double peakAirY;
     public double serverFallDistance;
+    public boolean spoofedNoFallThisFall;
     public Location lastSafeGround;
+
+    // Elytra & Vehicle state
+    public long fireworkBoostUntilMs;
+    public int elytraTicks;
+    public int vehicleAirTicks;
+    public double lastVehicleY;
+    public boolean hasLastVehicleY;
+
+    // InventoryMove & NoSlow state
+    public boolean inventoryOpen;
+    public long inventoryOpenSinceMs;
+    public int invMoveTicks;
+    public long itemUseStartMs;
+    public int noSlowTicks;
 
     // Grace windows (epoch ms)
     public long joinTimeMs = System.currentTimeMillis();
@@ -52,7 +70,16 @@ public final class PlayerPhysicsState {
     public long setbackLockUntilMs;
     public Location setbackAnchor;
 
-    // Timer token bucket (ms balance)
+    // Velocity (Anti-Knockback) verification
+    public boolean pendingVelocityCheck;
+    public double pendingVelHoriz;
+    public double pendingVelVert;
+    public double bestObservedVelHoriz;
+    public double bestObservedVelVert;
+    public long velocityCheckStartMs;
+    public int velocityCheckTicks;
+
+    // Timer & Blink token bucket
     public long lastMovePacketMs;
     public double timerBalanceMs;
 
@@ -68,11 +95,27 @@ public final class PlayerPhysicsState {
     public int linearAimStreak;
     public int critSpoofStreak;
 
-    // Click & block rates
+    // Click, Digging, Placement & Tower state
     public final Deque<Long> clickTimesMs = new ArrayDeque<>(40);
     public long lastDigActionMs;
-    public final Deque<Long> placeTimesMs = new ArrayDeque<>(24);
+
+    public String diggingWorld;
+    public int diggingBlockX, diggingBlockY, diggingBlockZ;
     public long blockBreakStartMs;
+    public int lastBreakTick;
+    public int sameTickBreakCount;
+    public final Deque<Long> breakTimesMs = new ArrayDeque<>(32);
+
+    public int lastPlaceTick;
+    public int sameTickPlaceCount;
+    public long lastPlaceMs;
+    public int fastPlaceBurstStreak;
+    public final Deque<Long> placeTimesMs = new ArrayDeque<>(28);
+
+    public int lastTowerX, lastTowerY, lastTowerZ;
+    public long lastTowerPlaceMs;
+    public int towerStreak;
+
     public int safeWalkEdgeStreak;
     public int scaffoldStreak;
 
@@ -161,5 +204,10 @@ public final class PlayerPhysicsState {
         while (hitboxHistory.size() > 12) {
             hitboxHistory.removeFirst();
         }
+    }
+
+    public void resetDigTarget() {
+        diggingWorld = null;
+        blockBreakStartMs = 0L;
     }
 }

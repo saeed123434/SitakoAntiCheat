@@ -16,7 +16,7 @@ import org.bukkit.potion.PotionEffectType;
 /**
  * Zero-false-positive exemption & server-plugin compatibility engine tailored for Sitako Survival:
  * Essentials /fly, SitakoElevator, JumpPads, Slimefun jetpacks/tools, EcoEnchants, SitakoItems,
- * AuraSkills speed attributes, GSit/Crawling, BetterRTP/SitakoSpawn teleports, and high ping/low TPS.
+ * SitakoSpecialItems, AuraSkills speed attributes, GSit, BetterRTP/SitakoSpawn teleports, and high ping/low TPS.
  */
 public final class ExemptionManager {
 
@@ -28,8 +28,8 @@ public final class ExemptionManager {
 
     public boolean isGloballyBypassed(Player p, PlayerPhysicsState st) {
         if (p == null || !p.isOnline()) return true;
-        if (st != null && st.testMode) return false; // Admin explicitly testing detections on themselves!
         if (p.getGameMode() == GameMode.CREATIVE || p.getGameMode() == GameMode.SPECTATOR) return true;
+        if (st != null && st.testMode) return false; // Admin explicitly testing detections on themselves!
         if (plugin != null && plugin.getConfig().getBoolean("settings.bypass-permission-enabled", false)
                 && p.hasPermission("sitakoac.bypass")) {
             return true;
@@ -44,13 +44,19 @@ public final class ExemptionManager {
         return tps.length > 0 && tps[0] < minTps;
     }
 
+    /**
+     * Movement exemption check.
+     * IMPORTANT: Does NOT blindly exempt players merely because {@code p.getAllowFlight()} is true while walking
+     * on the ground (e.g. Elite+/Staff with /fly available but OFF). Only actively flying with server permission
+     * ({@code p.isFlying() && p.getAllowFlight()}) is exempt!
+     */
     public boolean isMovementExempt(Player p, PlayerPhysicsState st) {
         if (isGloballyBypassed(p, st)) return true;
         long now = System.currentTimeMillis();
-        if (now - st.joinTimeMs < 3500L) return true;
+        if (now - st.joinTimeMs < 3000L) return true;
         if (now < st.teleportGraceUntilMs) return true;
-        if (p.getAllowFlight() || p.isFlying() || now < st.flightGraceUntilMs) return true;
-        if (p.isGliding() || p.isRiptiding() || now < st.glideGraceUntilMs) return true;
+        if ((p.isFlying() && p.getAllowFlight()) || now < st.flightGraceUntilMs) return true;
+        if (p.isRiptiding() || now < st.glideGraceUntilMs) return true;
         if (p.isInsideVehicle() || p.isSleeping() || p.isDead()) return true;
         if (p.getPose() == Pose.SWIMMING && p.isInWater()) return true;
         return false;
@@ -70,12 +76,12 @@ public final class ExemptionManager {
         int ping = Math.max(0, p.getPing());
         int highPing = plugin != null ? plugin.getConfig().getInt("settings.high-ping-ms", 150) : 150;
         if (ping <= highPing) return 1.0;
-        return Math.min(1.65, 1.0 + ((ping - highPing) / 400.0));
+        return Math.min(1.55, 1.0 + ((ping - highPing) / 450.0));
     }
 
     /**
-     * Detects custom Slimefun / SitakoItems / EcoEnchants multi-block drills, jetpacks, or AoE weapons
-     * by inspecting persistent data container namespaces cleanly with zero hard dependency.
+     * Detects custom Slimefun / SitakoItems / SitakoSpecialItems / EcoEnchants multi-block drills,
+     * Trench Pickaxes, Builder's Wands, jetpacks, or AoE weapons via PDC namespaces.
      */
     public static boolean hasCustomPluginAbilityItem(ItemStack item) {
         if (item == null || item.getType().isAir() || !item.hasItemMeta()) return false;
@@ -86,6 +92,8 @@ public final class ExemptionManager {
             String k = key.getKey();
             if (ns.equals("slimefun") || k.contains("slimefun")
                     || ns.equals("sitakoitems")
+                    || ns.equals("sitakospecialitems")
+                    || ns.equals("sitakomines")
                     || ns.equals("ecoenchants")
                     || ns.equals("libreforge")) {
                 return true;
@@ -95,33 +103,44 @@ public final class ExemptionManager {
     }
 
     /**
-     * Accurate server-side bounding-box ground check (never blindly trusts client onGround flag!).
+     * Checks if player is wearing a Slimefun / custom jetpack chestplate (exempt from Fly checks).
+     */
+    public static boolean isWearingCustomFlightArmor(Player p) {
+        ItemStack chest = p.getInventory().getChestplate();
+        return hasCustomPluginAbilityItem(chest);
+    }
+
+    /**
+     * Accurate server-side bounding-box ground check using real block collision ({@code !block.isPassable()}).
+     * Never treats grass, flowers, torches, signs, rails, or air as solid ground!
      */
     public static boolean isServerOnGround(Location loc) {
         if (loc == null || loc.getWorld() == null) return true;
-        double y = loc.getY() - 0.08;
-        double[] offsets = {-0.32, 0.0, 0.32};
+        double yFeet = loc.getY() - 0.06;
+        double[] offsets = {-0.30, 0.0, 0.30};
         for (double dx : offsets) {
             for (double dz : offsets) {
                 Block b = loc.getWorld().getBlockAt(
                         (int) Math.floor(loc.getX() + dx),
-                        (int) Math.floor(y),
+                        (int) Math.floor(yFeet),
                         (int) Math.floor(loc.getZ() + dz)
                 );
                 Material m = b.getType();
-                if (!m.isAir() && !b.isLiquid() && m != Material.COBWEB
+                if (!b.isPassable() && !b.isLiquid() && m != Material.COBWEB
                         && m != Material.VINE && m != Material.LADDER && m != Material.SCAFFOLDING) {
                     return true;
                 }
-                // Check 0.55 below for fences, walls, and slabs/stairs edge steps
+                // Tall 1.5-block collision boxes (fences & walls)
                 Block below = loc.getWorld().getBlockAt(
                         (int) Math.floor(loc.getX() + dx),
-                        (int) Math.floor(loc.getY() - 0.55),
+                        (int) Math.floor(loc.getY() - 0.52),
                         (int) Math.floor(loc.getZ() + dz)
                 );
-                String name = below.getType().name();
-                if (name.contains("FENCE") || name.contains("WALL") || name.contains("SHULKER") || name.contains("SLIME")) {
-                    return true;
+                if (!below.isPassable()) {
+                    String name = below.getType().name();
+                    if (name.contains("FENCE") || name.contains("WALL")) {
+                        return true;
+                    }
                 }
             }
         }

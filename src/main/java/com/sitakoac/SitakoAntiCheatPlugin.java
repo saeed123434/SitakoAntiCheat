@@ -10,6 +10,7 @@ import com.sitakoac.engine.PlayerPhysicsState;
 import com.sitakoac.engine.ViolationEngine;
 import com.sitakoac.gui.AcGuiManager;
 import com.sitakoac.listener.AcListener;
+import com.sitakoac.model.CheckType;
 import org.bukkit.Bukkit;
 import org.bukkit.command.PluginCommand;
 import org.bukkit.plugin.java.JavaPlugin;
@@ -75,7 +76,8 @@ public final class SitakoAntiCheatPlugin extends JavaPlugin {
             }
         }, 200L, 200L);
 
-        getLogger().info("SitakoAntiCheat v" + getDescription().getVersion() + " enabled (18 checks | 3-stage escalation)!");
+        getLogger().info("SitakoAntiCheat v" + getDescription().getVersion()
+                + " enabled (" + CheckType.values().length + " checks | 3-stage escalation)!");
     }
 
     @Override
