@@ -1,51 +1,59 @@
-# SitakoAntiCheat
+<div dir="rtl">
 
-> Progressive physics-predicted and statistical AntiCheat for Paper 1.20.1 Survival (0/10 -> 5/10 setback -> 10/10 kick).
+# SitakoAntiCheat 🇮🇷
 
-**Version:** `1.0.0` · **Platform:** `Paper 1.20+` · **Java:** `17+` · **Source Files:** `13 main / 1 test`
+> پلاگین آنتی‌چیت پیشرفته و مرحله‌ای برای Paper 1.20.1 سروایول با پیش‌بینی فیزیک و بررسی آماری (از اخطار تا کیک خودکار)
+
+**نسخه:** `1.0.0` · **پلتفرم:** `Paper 1.20+` · **جاوا:** `17+` · **فایل‌های سورس:** `13 اصلی / 1 تست`
 
 ---
 
-## How It Works
+## نحوه کارکرد پلاگین
 
-Monitors player movement, combat, and block interactions in real time using progressive violation scoring (`0/10` to `10/10`). Low scores log silent telemetry, mid-tier violations (`5/10`) trigger clean rubber-band setbacks without false-kicking laggy players, and sustained violations (`10/10`) execute automatic staff alerts and kicks.
+حرکت، کامبت و تعامل بازیکنان را به‌صورت لحظه‌ای با سیستم امتیازدهی مرحله‌ای (`0/10` تا `10/10`) بررسی می‌کند. در سطوح پایین فقط گزارش ثبت می‌شود، در سطح `5/10` بازیکن به‌صورت نرم به جای قبلی برگردانده می‌شود (بدون کیک اشتباه در لگ)، و در صورت تکرار تقلب (`10/10`) هشدار به استف ارسال و بازیکن به‌صورت خودکار کیک می‌شود.
 
-## Key Features
+## ویژگی‌های کلیدی
 
-- Progressive violation pipeline (`0/10` warn -> `5/10` hard setback -> `10/10` automatic kick).
-- Physics-predicted movement validation and statistical combat/reach heuristics.
-- Staff toggleable alert notifications and live violation inspection via `/ac`.
+- سیستم مرحله‌ای هوشمند (`0/10` ثبت -> `5/10` بازگشت حرکت -> `10/10` کیک خودکار).
+- تحلیل فیزیک حرکت و بررسی‌های آماری کامبت با کمترین خطای مثبت (False Positive).
+- مدیریت هشدارهای استف و مشاهده تخلفات زنده با دستور `/ac`.
 
-## Commands
+## دستورات (Commands)
 
-| Command | Usage | Description |
+| دستور | نحوه استفاده | توضیح |
 | :--- | :--- | :--- |
 | `/ac` | `/ac [gui|alerts|profile|logs|reset|testmode|reload]` | SitakoAntiCheat admin control panel, alerts, profile & logs |
 
-## Permissions
+## دسترسی‌ها (Permissions)
 
-| Permission Node | Default | Description |
+| نود دسترسی | پیش‌فرض | توضیح |
 | :--- | :---: | :--- |
 | `sitakoac.alerts` | `op` | Receive live anticheat alerts and toggle /ac alerts |
 | `sitakoac.profile` | `op` | Inspect player VL profiles and violation logs |
 | `sitakoac.admin` | `op` | Open /ac gui, toggle checks, switch enforcement modes, reset VLs, and reload |
 | `sitakoac.bypass` | `false` | Optional bypass permission (only active when settings.bypass-permission-enabled is true) |
 
-## Configuration & Integrations
+## تنظیمات و پیش‌نیازها
 
-- SQLite (`data.db` / WAL mode)
-- Optional integrations: `SitakoRanks`, `SitakoModerate`, `SitakoItems`, `SitakoElevator`
-- `config.yml` sections: `settings`, `messages`, `checks`
+- دیتابیس سبک و سریع **SQLite** (حالت WAL)
+- ادغام‌های اختیاری: `SitakoRanks`، `SitakoModerate`، `SitakoItems`، `SitakoElevator`
+- بخش‌های `config.yml`: `settings`، `messages`، `checks`
 
-## Build & Installation
+## بیلد و نصب (Build & Install)
+
+</div>
 
 ```bash
 mvn clean package
 ```
 
-1. Copy the compiled JAR from `target/` into your server's `plugins/` folder.
-2. Restart the server to generate default configuration files.
+<div dir="rtl">
+
+1. فایل `.jar` ساخته‌شده را از پوشه `target/` به پوشه `plugins/` سرور خود منتقل کنید.
+2. سرور را ری‌استارت کنید تا فایل‌های تنظیمات پیش‌فرض ساخته شوند.
 
 ---
 
-*Part of the **TakoMC / Sitako** custom Minecraft plugin suite.*
+ساخته‌شده با ❤️ توسط **saeed1234** 🇮🇷 — توسعه‌دهنده پلاگین‌های اختصاصی ماینکرفت (**TakoMC / Sitako**)
+
+</div>
